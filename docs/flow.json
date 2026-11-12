@@ -428,7 +428,7 @@
     {
       "id": "bubbles",
       "title": "Mark weaker bubble arms",
-      "detail": "Mark arms ≤2k+20 k-mers if a similar-length path of ≤12 unitigs has higher minimum coverage; use ID ties.",
+      "detail": "Mark arms ≤2k+20 k-mers if a similar-length path of ≤12 unitigs has higher minimum coverage; break ties by ID.",
       "methods": [
         "graph_simplification/dead_end_and_bubble_removal/bubble_removal"
       ],

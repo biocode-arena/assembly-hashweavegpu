@@ -67,7 +67,7 @@
 <text x="28" y="815.96" font-size="11" fill="#56657a" font-weight="600">Graph simplification</text>
 <text x="28" y="838.04" font-size="14" fill="#202c3a" font-weight="600">Mark weaker bubble arms</text>
 <text x="28" y="858.32" font-size="12" fill="#56657a">Mark arms ≤2k+20 k-mers if a similar-length path of ≤12 unitigs has</text>
-<text x="28" y="873.32" font-size="12" fill="#56657a">higher minimum coverage; use ID ties.</text>
+<text x="28" y="873.32" font-size="12" fill="#56657a">higher minimum coverage; break ties by ID.</text>
 </g>
 <g data-stage="links">
 <rect x="16" y="909" width="448" height="68" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
