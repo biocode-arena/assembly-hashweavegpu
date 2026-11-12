@@ -1,0 +1,26 @@
+{
+  "flow_has_accent_key": false,
+  "flow_stage_count": 12,
+  "flow_stage_titles": [
+    "Load and encode reads",
+    "Count canonical k-mer hashes",
+    "Filter k-mers and scale counts",
+    "Build the de Bruijn graph",
+    "Prune weak sibling k-mers",
+    "Mark low-coverage tips",
+    "Mark weaker bubble arms",
+    "Prune weak links and clean",
+    "Extract and spell unitigs",
+    "Trim junction overlaps",
+    "Clip repeated dead ends",
+    "Filter and write contigs"
+  ],
+  "tool": "HashWeaveGPU",
+  "category": "assembly",
+  "ontology_task": "assembly",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 33,
+  "tool_method_count": 6,
+  "ontology_outside_count": 0,
+  "ontology_alt": "HashWeaveGPU ranks 5 of 23 in assembly (Combined 93.3, SOTA baseline 84.6). It uses 6 ontology methods; 0 are outside the reference library."
+}

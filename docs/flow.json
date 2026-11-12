@@ -1,0 +1,865 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "HashWeaveGPU",
+  "category": "assembly",
+  "source": {
+    "files": [
+      "build.sh",
+      "kgraph.cu",
+      "run.sh"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-12"
+  },
+  "inputs": [
+    {
+      "id": "manifest",
+      "label": "Read manifest",
+      "format": "TSV; sample, tech, read paths",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "contigs",
+      "label": "Contigs",
+      "format": "FASTA"
+    }
+  ],
+  "stages": [
+    {
+      "id": "load",
+      "title": "Load and encode reads",
+      "detail": "Pool and pack reads; break at non-ACGT bases. Limit later short-read k to 85 % of mean read length.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "manifest"
+      ],
+      "evidence": [
+        {
+          "file": "run.sh",
+          "lines": [
+            29,
+            29
+          ],
+          "snippet": "done < \"$MANIFEST\""
+        },
+        {
+          "file": "run.sh",
+          "lines": [
+            19,
+            19
+          ],
+          "snippet": "[ -z \"$TECH\" ] && TECH=\"$tech\""
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            964,
+            964
+          ],
+          "snippet": "load_file(files[f], parts[f], kmin, qtrim,"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            115,
+            115
+          ],
+          "snippet": "if (j - i >= kmin)"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            127,
+            127
+          ],
+          "snippet": "if (c > 3) { st.add(0); st.set_brk(base + j);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            984,
+            984
+          ],
+          "snippet": "for (int k : ks) if (k2.empty() || (double)k <= meanlen * 0.85) k2.push_back(k);"
+        }
+      ]
+    },
+    {
+      "id": "count",
+      "title": "Count canonical k-mer hashes",
+      "detail": "Count reads and carried contigs by canonical hash; deduplicate eligible paired groups of 2–64 positions.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            996,
+            996
+          ],
+          "snippet": "for (size_t ki = 0; ki < ks.size(); ki++) {"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1017,
+            1017
+          ],
+          "snippet": "int carrylen = std::max(k, carryjunk ? 2 * ks[ki - 1] + 10 : k);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1023,
+            1023
+          ],
+          "snippet": "if ((int)c.size() < carrylen || !(ccov[u] * scale >= advcov)) continue;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1032,
+            1032
+          ],
+          "snippet": "if ((int)c.size() < carrylen || (ccov[u] * scale >= advcov)) continue;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1041,
+            1041
+          ],
+          "snippet": "u32 minc = gpu_count(ds, k, minc0, cstart, fstart, nmax, fi, R);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            267,
+            267
+          ],
+          "snippet": "u64 h = kless(w, r, W) ? hash_words(w, W) : hash_words(r, W);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            425,
+            425
+          ],
+          "snippet": "thrust::stable_sort_by_key(thrust::device, keys.begin(), keys.begin() + m, vals.begin());"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            277,
+            277
+          ],
+          "snippet": "if (!on || c > 64 || c < 2) return c;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            302,
+            302
+          ],
+          "snippet": "u32 c = fi.distinct(vals, s, pos >= cstart ? e - 1 : e);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            967,
+            967
+          ],
+          "snippet": "if (slotmode && nr[0] == nr[1] && slots[0] && slots[1]) { fi.on = true;"
+        }
+      ]
+    },
+    {
+      "id": "solid",
+      "title": "Filter k-mers and scale counts",
+      "detail": "Require counts ≥2 (short) or ≥3 (long), with size limits and carryover exceptions; scale to first-k coverage.",
+      "methods": [
+        "read_error_handling/kmer_based_correction/solid_kmer_filtering"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            948,
+            948
+          ],
+          "snippet": "u32 minc0 = minc_arg > 0 ? (u32)minc_arg : (ont ? 3 : 2);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            952,
+            952
+          ],
+          "snippet": "if (nmax == 0) nmax = ont ? 320000000ULL : 500000000ULL;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            439,
+            439
+          ],
+          "snippet": "while (minc < HM - 1 && suf[minc] > (double)nmax) minc++;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            315,
+            318
+          ],
+          "snippet": "if (c & 0x80000000u) return true;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            317,
+            317
+          ],
+          "snippet": "if (c & 0x40000000u) return n >= 1;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1051,
+            1051
+          ],
+          "snippet": "if (!fz && !(ad && c >= 1) && c < minc) { R.cnt[i] = 0; continue; }"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1053,
+            1053
+          ],
+          "snippet": "double x = (double)c * invscale + 0.5; c = x > 1e9 ? 1000000000u : (u32)x;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1059,
+            1059
+          ],
+          "snippet": "if (c < cc) c = cc;"
+        }
+      ]
+    },
+    {
+      "id": "graph",
+      "title": "Build the de Bruijn graph",
+      "detail": "Link one-base extensions; k=21,31,41,55,71,87,103,119 (short) or 31,61,121,201 (long).",
+      "methods": [
+        "graph_model/de_bruijn_graph/iterative_multi_k_de_bruijn"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            944,
+            944
+          ],
+          "snippet": "if (klist.empty()) klist = ont ? \"31,61,121,201\" : \"21,31,41,55,71,87,103,119\";"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1082,
+            1082
+          ],
+          "snippet": "gpu_adj(ds, k, R.hash, R.pos, R.cnt, g.nbr, g.pf);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            350,
+            360
+          ],
+          "snippet": "shr2(c, W, t); t[tw] |= (u64)b << ts;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            354,
+            354
+          ],
+          "snippet": "out[(i - s0) * 8 + b] = idx == NONE ? NONE : ((idx << 1) | (tc ? 0u : 1u));"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            360,
+            360
+          ],
+          "snippet": "out[(i - s0) * 8 + 4 + b] = idx == NONE ? NONE : ((idx << 1) | (tc ? 0u : 1u));"
+        }
+      ]
+    },
+    {
+      "id": "siblings",
+      "title": "Prune weak sibling k-mers",
+      "detail": "Remove k-mers with counts below 10 % of a sibling sharing a predecessor on either strand.",
+      "methods": [
+        "graph_simplification/coverage_guided_pruning/local_relative_coverage_pruning"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            911,
+            911
+          ],
+          "snippet": "double sibratio = 0.1;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1092,
+            1092
+          ],
+          "snippet": "size_t nk = prefilter(g, (float)sibratio, threads);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            862,
+            868
+          ],
+          "snippet": "for (int d = 0; d < 2 && !kl; d++) {"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            868,
+            868
+          ],
+          "snippet": "if (c < alpha * (float)g.cnt[S[x].node]) { kl = true; break; }"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            877,
+            882
+          ],
+          "snippet": "g.alive[i] = 0;"
+        }
+      ]
+    },
+    {
+      "id": "tips",
+      "title": "Mark low-coverage tips",
+      "detail": "Compact paths; mark dead ends ≤2k k-mers below 30 % (short) or 50 % (long) of a rival's mean count.",
+      "methods": [
+        "graph_simplification/dead_end_and_bubble_removal/tip_removal"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1096,
+            1096
+          ],
+          "snippet": "compact(g, ut, threads);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1098,
+            1098
+          ],
+          "snippet": "size_t nk = clean_round(g, ut, cp, threads, &nt, &nb, &nl);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1089,
+            1089
+          ],
+          "snippet": "cp.tipmax = 2 * k;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            950,
+            950
+          ],
+          "snippet": "if (tipshort < 0) tipshort = ont ? 0.5 : 0.3;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            755,
+            755
+          ],
+          "snippet": "if (succs(g, tl.node, tl.dir, S) != 0) continue;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            767,
+            767
+          ],
+          "snippet": "if (cu < cp.tipshort * cv) { killed = true; break; }"
+        }
+      ]
+    },
+    {
+      "id": "bubbles",
+      "title": "Mark weaker bubble arms",
+      "detail": "Mark arms ≤2k+20 k-mers if a similar-length path of ≤12 unitigs has higher minimum coverage; use ID ties.",
+      "methods": [
+        "graph_simplification/dead_end_and_bubble_removal/bubble_removal"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1089,
+            1089
+          ],
+          "snippet": "cp.bubmax = 2 * k + 20;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            777,
+            777
+          ],
+          "snippet": "if (!killed && len <= cp.bubmax) {"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            784,
+            784
+          ],
+          "snippet": "u32 tol = std::max<u32>(12, len / 8);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            788,
+            788
+          ],
+          "snippet": "for (int step = 0; step < 12; step++) {"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            795,
+            795
+          ],
+          "snippet": "total += ut.len(v); minc = std::min(minc, ut.cov[v]);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            802,
+            802
+          ],
+          "snippet": "if (hit && total + tol >= len) { ok = true; break; }"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            808,
+            808
+          ],
+          "snippet": "if (ok && (cu < minc || (cu == minc && (u32)u > firstv))) { killed = true; cb++; }"
+        }
+      ]
+    },
+    {
+      "id": "links",
+      "title": "Prune weak links and clean",
+      "detail": "Mark links ≤2k k-mers below 10 %/15 % local support (short/long); remove marked nodes in ≤8 cleanup rounds.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            949,
+            949
+          ],
+          "snippet": "if (linkratio < 0) linkratio = ont ? 0.15 : 0.1;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1089,
+            1089
+          ],
+          "snippet": "cp.linkmax = 2 * k;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            813,
+            829
+          ],
+          "snippet": "if (!killed && len <= cp.linkmax) {"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            829,
+            829
+          ],
+          "snippet": "if (cu < cp.linkratio * std::min(lm, rm)) { killed = true; cl++; }"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            832,
+            832
+          ],
+          "snippet": "if (killed) kill[u] = 1;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            841,
+            846
+          ],
+          "snippet": "g.alive[i] = 0;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            911,
+            911
+          ],
+          "snippet": "int rounds = 8;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1095,
+            1102
+          ],
+          "snippet": "for (int r = 0; r < rounds; r++) {"
+        }
+      ]
+    },
+    {
+      "id": "spell",
+      "title": "Extract and spell unitigs",
+      "detail": "Spell non-branching paths and remaining cycles; cut a contig before its first repeated vertex.",
+      "methods": [
+        "repeat_and_path_resolution/path_selection/unitig_extraction"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1104,
+            1104
+          ],
+          "snippet": "compact(g, ut, threads);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            688,
+            696
+          ],
+          "snippet": "ND S[4]; int c = succs(g, cn, cd, S);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            723,
+            723
+          ],
+          "snippet": "if (ut.uid[S[0].node] != NONE) break;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1109,
+            1109
+          ],
+          "snippet": "unitig_seq(g, st, ut, (u32)u, contigs[u]); ccov[u] = ut.cov[u];"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            901,
+            901
+          ],
+          "snippet": "s.push_back(o ? B[3 - st.base(p)] : B[st.base(p + k - 1)]);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1118,
+            1118
+          ],
+          "snippet": "if (cut != 0xFFFFFFFFu) { contigs[u].resize((size_t)cut + k - 1); cfold[u] = 1; }"
+        }
+      ]
+    },
+    {
+      "id": "overlaps",
+      "title": "Trim junction overlaps",
+      "detail": "Keep k−1 bp overlaps at eligible ends with highest counts; restore enough overlap to retain 500 bp contigs.",
+      "methods": [],
+      "condition": null,
+      "drops": "contigs shorter than 500 bp",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1121,
+            1149
+          ],
+          "snippet": "if (o == 0) ctrimL[u] = t; else ctrimR[u] = t;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1127,
+            1127
+          ],
+          "snippet": "size_t outmin_k = (size_t)minout + 2 * (size_t)(k - 1);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1139,
+            1139
+          ],
+          "snippet": "if (contigs[v].size() < outmin_k) return;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1141,
+            1141
+          ],
+          "snippet": "if (best == NONE || c > bc || (c == bc && v < best))"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1145,
+            1145
+          ],
+          "snippet": "if (best != NONE && !bestme) t = k - 1;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1166,
+            1174
+          ],
+          "snippet": "if (L < minout && giveback && (long)contigs[u].size() >= minout) {"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1176,
+            1176
+          ],
+          "snippet": "if (L < minout) continue;"
+        }
+      ]
+    },
+    {
+      "id": "clip",
+      "title": "Clip repeated dead ends",
+      "detail": "Clip duplicated 31-mers near dead ends; exempt one copy when all occurrences lie in terminal windows.",
+      "methods": [],
+      "condition": "If mean short-read length is positive",
+      "drops": "clipped terminal bases",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1122,
+            1122
+          ],
+          "snippet": "if (deadtrim < 0) deadtrim = ont ? 0 : (int)(meanlen + 0.5);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1181,
+            1181
+          ],
+          "snippet": "if (deadtrim > 0 && !fin.empty()) {"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1182,
+            1182
+          ],
+          "snippet": "const int kd = 31;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1189,
+            1189
+          ],
+          "snippet": "gpu_count(ds, kd, 2, ~0ULL, ~0ULL, 0, f0, R2);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1202,
+            1202
+          ],
+          "snippet": "size_t E = std::min<size_t>((size_t)deadtrim, f.len / 2);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1228,
+            1228
+          ],
+          "snippet": "if (wcount[idx] == (R2.cnt[idx] & 0x3FFFFFFFu) && R2.pos[idx] == gpos) continue;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1243,
+            1243
+          ],
+          "snippet": "if (run > 0) best = (long)(run + kd - 1);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1250,
+            1250
+          ],
+          "snippet": "else { f.off += cl; f.len -= cl + cr; }"
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "title": "Filter and write contigs",
+      "detail": "Write contigs ≥500 bp as FASTA with sequential IDs, final lengths and mean coverage before trimming.",
+      "methods": [],
+      "condition": null,
+      "drops": "contigs shorter than 500 bp",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            910,
+            910
+          ],
+          "snippet": "int minout = 500;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1261,
+            1261
+          ],
+          "snippet": "if ((long)f.len < minout) continue;"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1263,
+            1263
+          ],
+          "snippet": "fprintf(fo, \">contig_%zu len=%zu cov=%.1f\\n\", nout + 1, f.len, ccov[f.u]);"
+        },
+        {
+          "file": "kgraph.cu",
+          "lines": [
+            1264,
+            1264
+          ],
+          "snippet": "fwrite(c.data() + f.off, 1, f.len, fo); fputc('\\n', fo);"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "load"
+    ],
+    [
+      "count"
+    ],
+    [
+      "solid"
+    ],
+    [
+      "graph"
+    ],
+    [
+      "siblings"
+    ],
+    [
+      "tips"
+    ],
+    [
+      "bubbles"
+    ],
+    [
+      "links"
+    ],
+    [
+      "spell"
+    ],
+    [
+      "overlaps"
+    ],
+    [
+      "clip"
+    ],
+    [
+      "write"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 1,
+      "last_row": 8,
+      "label": "Repeat for each increasing k"
+    }
+  ],
+  "bypass": []
+}
